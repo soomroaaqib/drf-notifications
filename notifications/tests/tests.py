@@ -556,6 +556,19 @@ class NotificationPushTest(TestCase):
         )
 
     @patch('push_notifications.gcm.send_message')
+    def test_badge_is_unread_count(self, mock_send):
+        mock_send.return_value = messaging.BatchResponse([])
+        notify.send(self.from_user, recipient=self.to_user, verb='first')
+        notify.send(self.from_user, recipient=self.to_user, verb='second')
+        self.assertEqual(mock_send.call_args[0][1].apns.payload.aps.badge, 2)
+
+        Notification.objects.filter(recipient=self.to_user).mark_all_as_read()
+        notify.send(self.from_user, recipient=self.to_user, verb='third')
+        message = mock_send.call_args[0][1]
+        self.assertEqual(message.apns.payload.aps.badge, 1)
+        self.assertEqual(message.android.notification.notification_count, 1)
+
+    @patch('push_notifications.gcm.send_message')
     def test_push_sent_to_all_active_devices(self, mock_send):
         mock_send.return_value = messaging.BatchResponse([])
         notify.send(self.from_user, recipient=self.to_user, verb='commented', description='hi')
@@ -568,6 +581,7 @@ class NotificationPushTest(TestCase):
         self.assertEqual(message.notification.body, 'hi')
         self.assertEqual(message.apns.payload.aps.sound, 'default')
         self.assertEqual(message.apns.payload.aps.badge, 1)
+        self.assertEqual(message.android.notification.notification_count, 1)
         self.assertEqual(message.data['id'], str(notification.id))
         self.assertTrue(all(isinstance(value, str) for value in message.data.values()))
         self.assertNotIn('None', message.data.values())
