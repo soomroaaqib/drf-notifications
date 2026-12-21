@@ -420,6 +420,9 @@ def notify_handler(verb, **kwargs):
                 newnotify_data[key] = "" if value is None else str(value)
 
             try:
+                # The app icon badge shows the recipient's unread count (this one included); the app
+                # sets it again as notifications are read, and clears it once none are unread.
+                unread_count = newnotify.recipient.notifications.unread().count()
                 devices.send_message(
                     messaging.Message(
                         notification=messaging.Notification(
@@ -427,11 +430,16 @@ def notify_handler(verb, **kwargs):
                             body=newnotify.description
                         ),
                         data=newnotify_data,
+                        android=messaging.AndroidConfig(
+                            notification=messaging.AndroidNotification(
+                                notification_count=unread_count
+                            )
+                        ),
                         apns=messaging.APNSConfig(
                             payload=messaging.APNSPayload(
                                 aps=messaging.Aps(
                                     sound="default",
-                                    badge=1
+                                    badge=unread_count
                                 )
                             )
                         )
